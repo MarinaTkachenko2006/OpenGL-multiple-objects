@@ -27,6 +27,17 @@ const float RING_RADIUS_XZ = 0.8f;  // горизонтальное кольцо
 const float RING_RADIUS_XY = 0.7f;  // вертикальное кольцо (в плоскости XY)
 const float RING_RADIUS_YZ = 0.75f; // вертикальное кольцо (в плоскости YZ)
 
+// Скорости вращения по орбитам (рад/с)
+const float RING_SPEED_XZ = 0.50f;
+const float RING_SPEED_XY = 0.35f;
+const float RING_SPEED_YZ = 0.25f;
+
+// Скорости вращения вокруг своей оси (рад/с)
+const float SPIN_SPEED_1 = 1.2f;
+const float SPIN_SPEED_2 = 1.5f;
+
+// Текущее время анимации
+float gTime = 0.0f;
 
 
 const char* VertexShaderSource = R"(
@@ -39,16 +50,29 @@ layout(location = 4) in float aInstScale;  // индивидуальный ма�
 
 uniform float uScale;
 uniform vec3  uCenter;
+uniform float uSpin;       // угол вращения вокруг своей оси
 
 out vec2 vUV;
 out vec3 vNormal;
 
 void main() {
+    // Вращение вокруг своей оси (вокруг Y)
+    float c = cos(uSpin);
+    float s = sin(uSpin);
+    mat3 rotY = mat3(
+        c, 0.0, s,
+        0.0, 1.0, 0.0,
+        -s, 0.0, c
+    );
+
     // Масштаб = базовый * индивидуальный
-    vec3 pos = aPos * uScale * aInstScale + uCenter + aOffset;
+    vec3 pos = aPos * uScale * aInstScale;
+    pos = rotY * pos;
+    pos += uCenter + aOffset;
+
     gl_Position = vec4(pos.xy, pos.z * 0.001, 1.0);
     vUV = aUV;
-    vNormal = aNormal;
+    vNormal = rotY * aNormal;
 }
 )";
 
@@ -206,16 +230,16 @@ void Init() {
     // Кольцо 3: YZ (вертикальное)
     addRing(2, RING_RADIUS_YZ, 0.0f, 0.7f, 0.20f);
 
-    // Буфер смещений
+    // Буфер смещений — динамический, потому что пересчитывается каждый кадр
     glGenBuffers(1, &InstanceVBO);
     glBindBuffer(GL_ARRAY_BUFFER, InstanceVBO);
     glBufferData(GL_ARRAY_BUFFER,
         offsets.size() * sizeof(Vec3),
         offsets.data(),
-        GL_STATIC_DRAW);
+        GL_DYNAMIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-    // Буфер индивидуальных масштабов
+    // Буфер индивидуальных масштабов — статический
     glGenBuffers(1, &InstanceScaleVBO);
     glBindBuffer(GL_ARRAY_BUFFER, InstanceScaleVBO);
     glBufferData(GL_ARRAY_BUFFER,
@@ -237,13 +261,51 @@ void Init() {
 }
 
 
+// Пересчёт позиций объектов на кольцах с учётом времени.
+// Вызывается каждый кадр перед отрисовкой.
+void updateOrbits(float time) {
+    std::vector<Vec3> offsets;
+    offsets.reserve(TOTAL_INSTANCES);
+
+    auto addRing = [&](int axis, float radius, float normalOffset,
+        float speed) {
+            for (int i = 0; i < RING_COUNT; ++i) {
+                // Угол = базовый угол + смещение по времени
+                float angle = 2.0f * 3.1415926f * i / RING_COUNT
+                    + time * speed;
+                float c = std::cos(angle) * radius;
+                float s = std::sin(angle) * radius;
+
+                Vec3 pos;
+                if (axis == 0)      pos = Vec3(c, normalOffset, s);   // XZ
+                else if (axis == 1) pos = Vec3(c, s, normalOffset);   // XY
+                else                pos = Vec3(normalOffset, c, s);   // YZ
+
+                offsets.push_back(pos);
+            }
+        };
+
+    addRing(0, RING_RADIUS_XZ, 0.0f, RING_SPEED_XZ);
+    addRing(1, RING_RADIUS_XY, -0.5f, RING_SPEED_XY);
+    addRing(2, RING_RADIUS_YZ, 0.0f, RING_SPEED_YZ);
+
+    glBindBuffer(GL_ARRAY_BUFFER, InstanceVBO);
+    glBufferSubData(GL_ARRAY_BUFFER, 0,
+        offsets.size() * sizeof(Vec3),
+        offsets.data());
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+}
+
+
 void drawMesh(const Mesh& mesh, float scale, const Vec3& center,
-    const Vec3& tint, bool instanced, int instanceCount) {
+    const Vec3& tint, bool instanced, int instanceCount,
+    float spin) {
     glUniform1f(glGetUniformLocation(Program, "uScale"), scale);
     glUniform3f(glGetUniformLocation(Program, "uCenter"),
         center.x, center.y, center.z);
     glUniform3f(glGetUniformLocation(Program, "uTint"),
         tint.x, tint.y, tint.z);
+    glUniform1f(glGetUniformLocation(Program, "uSpin"), spin);
 
     for (const SubMesh& sm : mesh.submeshes) {
         if (sm.count == 0) continue;
@@ -272,13 +334,15 @@ void Draw() {
 
     glVertexAttrib1f(4, 1.0f);
 
-    // obj1 — большой в центре
+    // obj1 — большой в центре, вращается вокруг своей оси
     drawMesh(mesh1, BASE_SCALE_1, Vec3(0.0f, 0.0f, 0.0f),
-        Vec3(1.0f, 0.8f, 0.8f), false, 0);
+        Vec3(1.0f, 0.8f, 0.8f), false, 0,
+        gTime * SPIN_SPEED_1);
 
-    // obj2 — три кольца
+    // obj2 — три кольца, объекты на орбитах и вращаются вокруг оси
     drawMesh(mesh2, BASE_SCALE_2, Vec3(0.0f, 0.0f, 0.0f),
-        Vec3(0.8f, 1.0f, 0.8f), true, TOTAL_INSTANCES);
+        Vec3(0.8f, 1.0f, 0.8f), true, TOTAL_INSTANCES,
+        gTime * SPIN_SPEED_2);
 
     glUseProgram(0);
     checkOpenGLerror();
@@ -297,12 +361,15 @@ void Release() {
 
 
 int main() {
+#ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+#endif
     sf::ContextSettings settings;
     settings.depthBits = 24;
 
     sf::Window window(
         sf::VideoMode({ 800, 600 }),
-        "OpenGL OBJ + MTL + Instancing (3 rings, varied scales)",
+        "OpenGL OBJ + MTL + Instancing (3 rings, orbits + spin)",
         sf::Style::Default,
         sf::State::Windowed,
         settings
@@ -314,6 +381,8 @@ int main() {
 
     Init();
 
+    sf::Clock clock;
+
     while (window.isOpen()) {
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>())
@@ -321,6 +390,12 @@ int main() {
             else if (const auto* resized = event->getIf<sf::Event::Resized>())
                 glViewport(0, 0, resized->size.x, resized->size.y);
         }
+
+        // Время анимации
+        gTime = clock.getElapsedTime().asSeconds();
+
+        // Пересчёт позиций на кольцах
+        updateOrbits(gTime);
 
         glClearColor(0.2f, 0.2f, 0.2f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
