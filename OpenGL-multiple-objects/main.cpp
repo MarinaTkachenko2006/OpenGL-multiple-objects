@@ -4,9 +4,11 @@
 #include <iostream>
 #include <vector>
 #include <cmath>
+#include <optional>
 
 #include "math3d.h"
 #include "objloader.h"
+#include "camera.h"
 
 GLuint Program = 0;
 GLuint InstanceVBO = 0;        // смещения инстансов
@@ -39,6 +41,10 @@ const float SPIN_SPEED_2 = 1.5f;
 // Текущее время анимации
 float gTime = 0.0f;
 
+// Камера с перспективной проекцией
+Camera gCamera;
+float gAspect = 800.0f / 600.0f;
+
 
 const char* VertexShaderSource = R"(
 #version 330 core
@@ -51,6 +57,8 @@ layout(location = 4) in float aInstScale;  // индивидуальный ма�
 uniform float uScale;
 uniform vec3  uCenter;
 uniform float uSpin;       // угол вращения вокруг своей оси
+uniform mat4  uView;
+uniform mat4  uProj;
 
 out vec2 vUV;
 out vec3 vNormal;
@@ -70,7 +78,7 @@ void main() {
     pos = rotY * pos;
     pos += uCenter + aOffset;
 
-    gl_Position = vec4(pos.xy, pos.z * 0.001, 1.0);
+    gl_Position = uProj * uView * vec4(pos, 1.0);
     vUV = aUV;
     vNormal = rotY * aNormal;
 }
@@ -329,6 +337,13 @@ void drawMesh(const Mesh& mesh, float scale, const Vec3& center,
 void Draw() {
     glUseProgram(Program);
 
+    Mat4 view = gCamera.viewMatrix();
+    Mat4 proj = gCamera.projectionMatrix(gAspect);
+    glUniformMatrix4fv(glGetUniformLocation(Program, "uView"),
+        1, GL_FALSE, view.m);
+    glUniformMatrix4fv(glGetUniformLocation(Program, "uProj"),
+        1, GL_FALSE, proj.m);
+
     glUniform3f(glGetUniformLocation(Program, "uLightDir"),
         0.5f, -1.0f, -0.5f);
 
@@ -369,7 +384,7 @@ int main() {
 
     sf::Window window(
         sf::VideoMode({ 800, 600 }),
-        "OpenGL OBJ + MTL + Instancing (3 rings, orbits + spin)",
+        "OpenGL OBJ + MTL + Instancing (3 rings, orbits + spin) + Camera",
         sf::Style::Default,
         sf::State::Windowed,
         settings
@@ -381,18 +396,30 @@ int main() {
 
     Init();
 
+    std::cout << "Камера:\n"
+        << "  W/S — вперёд/назад (по направлению взгляда)\n"
+        << "  A/D — влево/вправо\n"
+        << "  Space/Shift — вверх/вниз\n"
+        << "  Стрелки — поворот камеры\n";
+
     sf::Clock clock;
 
     while (window.isOpen()) {
         while (const std::optional event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>())
                 window.close();
-            else if (const auto* resized = event->getIf<sf::Event::Resized>())
+            else if (const auto* resized = event->getIf<sf::Event::Resized>()) {
                 glViewport(0, 0, resized->size.x, resized->size.y);
+                if (resized->size.y > 0)
+                    gAspect = float(resized->size.x) / float(resized->size.y);
+            }
         }
 
-        // Время анимации
-        gTime = clock.getElapsedTime().asSeconds();
+        // Время анимации и шаг камеры
+        float now = clock.getElapsedTime().asSeconds();
+        float dt = now - gTime;
+        gTime = now;
+        gCamera.handleInput(dt);
 
         // Пересчёт позиций на кольцах
         updateOrbits(gTime);

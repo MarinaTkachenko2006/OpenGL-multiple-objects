@@ -1,0 +1,5 @@
+Failed to load image
+    Provided path: models/obj1/579f73dc-2512-4563-aeb2-a052be35b345.png
+    Absolute path: D:\SFU\KG\OpenGL-multiple-objects\OpenGL-multiple-objects\models\obj1\579f73dc-2512-4563-aeb2-a052be35b345.png
+Reason: No such file or directory
+[TEX] НЕ загружена: 'models/obj1/579f73dc-2512-4563-aeb2-a052be35b345.png'

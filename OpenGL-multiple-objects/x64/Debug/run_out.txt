@@ -1,0 +1,24 @@
+vertex shader
+fragment shader
+MTL models/obj1/model.mtl: материалов = 18
+[TEX] Загружена: 'models/obj1/0463eb4e-4427-4c03-b6d3-c926c7a5fb0e.png'
+[TEX] Загружена: 'models/obj1/f3ed1670-291d-4385-8a7e-5a278fdfd8d6.png'
+[TEX] Загружена: 'models/obj1/e9d23ee2-7001-4d15-bb4f-32a631bffc47.png'
+[TEX] Загружена: 'models/obj1/2b4b5c3e-b09e-40c5-a221-3fe924fe6bfc.png'
+[TEX] Загружена: 'models/obj1/0c0de15b-102a-4750-b610-5d7b951f61f2.png'
+[TEX] Загружена: 'models/obj1/0a461071-efb2-4571-93d4-eaf76f01061f.png'
+[TEX] Загружена: 'models/obj1/1c6845df-e73f-4d2b-a7e3-445b0b7e2834.png'
+[TEX] Загружена: 'models/obj1/10ba062b-42c6-485e-8470-c62ba0e7112c.png'
+[TEX] Загружена: 'models/obj1/3570522a-250c-4f18-8697-4e0497f535e1.png'
+[TEX] Загружена: 'models/obj1/a902e877-c624-4cda-b869-1898d50fb899.png'
+[TEX] Загружена: 'models/obj1/0f64e1f5-7cf8-4988-afea-b89a238007d1.png'
+[TEX] Загружена: 'models/obj1/f94e0681-f3c2-46aa-b1a3-69a846fee473.png'
+[TEX] Загружена: 'models/obj1/958adc83-ec40-46a3-92e1-d9560c08e551.png'
+[TEX] Загружена: 'models/obj1/218ca2b0-a21c-4158-a40d-13da9ad6c2e3.png'
+[TEX] Загружена: 'models/obj1/81a6e987-af50-4662-99a1-f99b412421b1.png'
+[TEX] Загружена: 'models/obj1/04a5527e-0bfb-4d9e-ae7e-ef9ff69b117b.png'
+[TEX] Загружена: 'models/obj1/5347fa72-e7c1-43fc-a3b6-98e6a6a62fb6.png'
+models/obj1/model.obj: подмешей = 18, center = (0, 0, 0.0511751), extent = 22.7214
+MTL models/obj2/model.mtl: материалов = 2
+[TEX] Загружена: 'models/obj2/806706ae-b76b-4a10-850c-462186ec91b4.png'
+models/obj2/model.obj: подмешей = 2, center = (0, 0, 0), extent = 0.15209
